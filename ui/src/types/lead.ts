@@ -1,3 +1,5 @@
+export type ScrapeSource = "hybrid" | "gmaps" | "osm";
+
 export interface Lead {
   uuid: string;
   name: string;
@@ -9,19 +11,41 @@ export interface Lead {
   lon: number | null;
   query: string;
   created_at: string;
+  category: string;
+  rating: number | null;
+  review_count: number | null;
+  open_hours: string;
+  source: string;
+  place_id: string;
+  quality_score: number;
+  updated_at: string;
 }
 
-export type AgentStatus = "idle" | "running" | "done" | "error";
+export type AgentStatus = "idle" | "running" | "stopping" | "done" | "stopped" | "error";
 
 export interface AgentStats {
   status: AgentStatus;
+  stop_requested?: boolean;
+  run_id?: string | null;
+  source?: string;
   last_query: string | null;
   started_at: number | null;
   finished_at: number | null;
   pages_processed: number;
+  gmaps_count?: number;
+  osm_count?: number;
   leads_written: number;
+  leads_updated?: number;
   skipped_duplicates: number;
+  external_enriched?: number;
   errors: number;
+  gmaps_status?: string;
+  overpass_status?: string;
+  sheets_enabled?: boolean;
+  sheets_status?: string;
+  sheets_queued?: number;
+  sheets_synced?: number;
+  sheets_errors?: number;
 }
 
 export interface ConnectionHealth {

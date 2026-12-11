@@ -4,6 +4,7 @@ import type {
   ConnectionHealth,
   Lead,
   RouteId,
+  ScrapeSource,
   ThemePreference,
   ToastItem,
   WorkspaceSettings,
@@ -11,6 +12,7 @@ import type {
 import {
   fetchLeads,
   fetchStats,
+  stopAgentRun,
   testBackendHealth,
   triggerAgentRun,
 } from "./lib/api";
@@ -193,9 +195,9 @@ export function App() {
     void refreshAll(false);
   }, [refreshAll]);
 
-  // Live polling while agent is running (plus gentle status check)
+  // Live polling while agent is running or draining Sheets
   useEffect(() => {
-    const isRunning = stats?.status === "running";
+    const isRunning = stats?.status === "running" || stats?.status === "stopping";
     const interval = isRunning ? settings.pollIntervalMs : 12000;
 
     const timer = window.setInterval(async () => {
@@ -208,11 +210,12 @@ export function App() {
 
         const prevStatus = prevStatusRef.current;
         prevStatusRef.current = nextStats.status;
+        const wasActive = prevStatus === "running" || prevStatus === "stopping";
 
-        if (nextStats.status === "running") {
+        if (nextStats.status === "running" || nextStats.status === "stopping") {
           const rows = await fetchLeads(settings.backendUrl);
           setLeads(rows);
-        } else if (prevStatus === "running" && nextStats.status === "done") {
+        } else if (wasActive && nextStats.status === "done") {
           const rows = await fetchLeads(settings.backendUrl);
           setLeads(rows);
           setBaselineCount(null);
@@ -221,7 +224,19 @@ export function App() {
             "Discovery run complete",
             `${nextStats.leads_written} written · ${nextStats.skipped_duplicates} duplicates skipped`,
           );
-        } else if (prevStatus === "running" && nextStats.status === "error") {
+        } else if (wasActive && nextStats.status === "stopped") {
+          const rows = await fetchLeads(settings.backendUrl);
+          setLeads(rows);
+          setBaselineCount(null);
+          const sheetsNote = nextStats.sheets_enabled
+            ? ` · ${nextStats.sheets_synced ?? 0} synced & sorted in Google Sheets`
+            : "";
+          notify(
+            "info",
+            "Lead generation stopped",
+            `${nextStats.leads_written} leads saved${sheetsNote}`,
+          );
+        } else if (wasActive && nextStats.status === "error") {
           setBaselineCount(null);
           notify("error", "Agent finished with errors", "Check backend terminal logs for details.");
         }
@@ -234,24 +249,28 @@ export function App() {
   }, [stats?.status, settings.backendUrl, settings.pollIntervalMs, notify]);
 
   const handleRunAgent = useCallback(
-    async (query: string): Promise<boolean> => {
+    async (query: string, source: ScrapeSource = "hybrid", limit = 60): Promise<boolean> => {
       const clean = query.trim();
       if (!clean) return false;
       setBaselineCount(leads.length);
       try {
-        await triggerAgentRun(settings.backendUrl, clean);
+        await triggerAgentRun(settings.backendUrl, clean, source, limit);
         prevStatusRef.current = "running";
         setStats((prev) => ({
           status: "running",
+          stop_requested: false,
+          source,
           last_query: clean,
           started_at: Date.now() / 1000,
           finished_at: null,
           pages_processed: prev?.pages_processed ?? 0,
           leads_written: 0,
+          leads_updated: 0,
           skipped_duplicates: 0,
+          external_enriched: 0,
           errors: 0,
         }));
-        notify("info", "Agent dispatched", `Searching OpenStreetMap for "${clean}"`);
+        notify("info", "Agent dispatched", `Searching (${source}, max ${limit}) for "${clean}"`);
         return true;
       } catch (err) {
         setBaselineCount(null);
@@ -265,6 +284,31 @@ export function App() {
     },
     [leads.length, settings.backendUrl, notify],
   );
+
+  const handleStopAgent = useCallback(async (): Promise<void> => {
+    try {
+      const res = await stopAgentRun(settings.backendUrl);
+      if (res.stats) {
+        setStats(res.stats);
+      } else {
+        setStats((prev) =>
+          prev ? { ...prev, status: "stopping", stop_requested: true } : prev,
+        );
+      }
+      prevStatusRef.current = "stopping";
+      notify(
+        "info",
+        "Stopping lead generation",
+        "Halting new leads while finishing Google Sheets sync & rating sort.",
+      );
+    } catch (err) {
+      notify(
+        "error",
+        "Could not stop agent",
+        err instanceof Error ? err.message : "Backend request failed",
+      );
+    }
+  }, [settings.backendUrl, notify]);
 
   const handleRunAndOpenWorkbench = useCallback(
     (query: string) => {
@@ -349,6 +393,7 @@ export function App() {
             initialQuery={workbenchQuery}
             initialBatchFilter={workbenchBatchFilter}
             onRunAgent={handleRunAgent}
+            onStopAgent={handleStopAgent}
             onRefresh={() => refreshAll(false)}
             onSelectLead={setSelectedLead}
             selectedUuid={selectedLead?.uuid ?? null}

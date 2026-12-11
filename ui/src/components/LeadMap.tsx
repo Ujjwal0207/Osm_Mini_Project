@@ -69,16 +69,11 @@ export function LeadMap({
       map.removeLayer(tileLayerRef.current);
     }
 
-    const tileUrl =
-      resolvedTheme === "dark"
-        ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-        : "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
-
-    const layer = L.tileLayer(tileUrl, {
+    const layer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; CARTO',
-      subdomains: "abcd",
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19,
+      className: resolvedTheme === "dark" ? "osm-tiles-dark" : "",
     });
     layer.addTo(map);
     tileLayerRef.current = layer;
@@ -115,10 +110,14 @@ export function LeadMap({
         fillOpacity: isSelected ? 1 : 0.88,
       });
 
+      const ratingLabel =
+        lead.rating !== null
+          ? ` · ★ ${lead.rating.toFixed(1)}${lead.review_count !== null ? ` (${lead.review_count})` : ""}`
+          : "";
       marker.bindTooltip(
         `<div style="font-family:var(--font-sans);font-size:12px;">
-          <strong>${escapeHtml(lead.name)}</strong><br/>
-          <span style="opacity:0.78">${escapeHtml(lead.address || lead.query || "OSM Lead")}</span>
+          <strong>${escapeHtml(lead.name)}</strong>${escapeHtml(ratingLabel)}<br/>
+          <span style="opacity:0.78">${escapeHtml(lead.phone || lead.address || lead.query || "Lead")}</span>
         </div>`,
         { direction: "top", offset: [0, -6] },
       );

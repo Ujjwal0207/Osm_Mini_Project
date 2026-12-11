@@ -40,6 +40,7 @@ export function AuditView({
     const withPhone = leads.filter((l) => Boolean(l.phone.trim())).length;
     const withWebsite = leads.filter((l) => Boolean(l.website.trim())).length;
     const withAddress = leads.filter((l) => Boolean(l.address.trim())).length;
+    const withRating = leads.filter((l) => l.rating !== null).length;
     const geocoded = leads.filter((l) => l.lat !== null && l.lon !== null).length;
 
     const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
@@ -50,11 +51,13 @@ export function AuditView({
       withPhone,
       withWebsite,
       withAddress,
+      withRating,
       geocoded,
       pctEmail: pct(withEmail),
       pctPhone: pct(withPhone),
       pctWebsite: pct(withWebsite),
       pctAddress: pct(withAddress),
+      pctRating: pct(withRating),
       pctGeocoded: pct(geocoded),
     };
   }, [leads]);
@@ -119,9 +122,10 @@ export function AuditView({
           {[
             { label: "Street Address", count: metrics.withAddress, pct: metrics.pctAddress },
             { label: "Geo Coordinates (Lat / Lon)", count: metrics.geocoded, pct: metrics.pctGeocoded },
+            { label: "Phone Number (Maps / OSM / Scraped)", count: metrics.withPhone, pct: metrics.pctPhone },
             { label: "Website URL", count: metrics.withWebsite, pct: metrics.pctWebsite },
-            { label: "Phone Number", count: metrics.withPhone, pct: metrics.pctPhone },
             { label: "Email Address (OSM or Scraped)", count: metrics.withEmail, pct: metrics.pctEmail },
+            { label: "Rating & Reviews", count: metrics.withRating, pct: metrics.pctRating },
           ].map((row) => (
             <div key={row.label} style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem" }}>
@@ -150,7 +154,7 @@ export function AuditView({
               <div>
                 <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>CSV Spreadsheet</div>
                 <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
-                  10 columns matching Google Sheets schema ({metrics.total} rows)
+                  16 columns matching SQLite &amp; Google Sheets schema ({metrics.total} rows)
                 </div>
               </div>
               <button
@@ -277,7 +281,7 @@ export function AuditView({
                             type="button"
                             className="btn btn--sm"
                             onClick={() => onRerunQuery(batch.query)}
-                            disabled={stats?.status === "running"}
+                            disabled={stats?.status === "running" || stats?.status === "stopping"}
                           >
                             <Play size={12} aria-hidden="true" />
                             <span>Re-run</span>

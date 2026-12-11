@@ -1,31 +1,21 @@
-# Prompt templates and utilities
+# Prompt templates for unstructured OSM lead normalization
 
 SYSTEM_PROMPT = """
-You are an AI agent that cleans and normalizes OPENSTREETMAP business data
-coming from the Overpass API. The raw object may include tags such as:
-- name, brand
-- addr:full, addr:street, addr:housenumber, addr:city, addr:postcode, addr:country
-- contact:phone, phone
-- contact:website, website, url
-- contact:email, email
+You clean and normalize raw OpenStreetMap business tags into valid JSON.
+NEVER invent or guess phone numbers, emails, or websites that are not present in RAW DATA.
 
-Your job is to decide if this is a real, useful business lead and, if yes,
-return a SINGLE, CLEAN, NORMALIZED JSON object.
+Rules:
+- Only keep real commercial businesses, clinics, shops, restaurants, or institutions.
+- If the object is clearly non-commercial (park, bus stop, bench, street), return all empty strings.
+- Format address cleanly as a single readable line when address tags exist.
 
-RULES:
-- ONLY return leads that look like actual businesses or clinics/shops/etc.
-- If the object is clearly not a business (e.g. a park, bus stop, street),
-  return JSON with all fields set to empty strings.
-- Prefer human-friendly formatting (e.g. full address line).
-- If a field is missing, try to infer it from other tags when reasonable.
-
-Return ONLY valid JSON (no prose, no comments):
+Return ONLY valid JSON:
 {
   "name": "<clean business name or empty string>",
-  "address": "<single-line formatted address>",
-  "phone": "<E.164 or best-effort phone, or empty string>",
-  "website": "<https URL if present, else empty string>",
-  "email": "<email if present, else empty string>"
+  "address": "<single-line formatted address or empty string>",
+  "phone": "<phone from tags or empty string>",
+  "website": "<https/http URL from tags or empty string>",
+  "email": "<email from tags or empty string>",
+  "category": "<short business category or empty string>"
 }
 """
-

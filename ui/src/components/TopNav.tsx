@@ -49,14 +49,17 @@ export function TopNav({
 
   useModalDialog(mobileDialogRef, mobileOpen, () => setMobileOpen(false), true);
 
-  const isRunning = stats?.status === "running";
+  const isRunning = stats?.status === "running" || stats?.status === "stopping";
   const isOnline = Boolean(health?.ok);
 
-  const statusLabel = isRunning
-    ? "Agent Running"
-    : isOnline
-      ? `API Ready${health?.latencyMs !== null && health?.latencyMs !== undefined ? ` · ${health.latencyMs}ms` : ""}`
-      : "API Offline";
+  const statusLabel =
+    stats?.status === "stopping"
+      ? "Syncing Sheets"
+      : isRunning
+        ? "Agent Running"
+        : isOnline
+          ? `API Ready${health?.latencyMs !== null && health?.latencyMs !== undefined ? ` · ${health.latencyMs}ms` : ""}`
+          : "API Offline";
 
   const dotClass = isRunning
     ? "status-dot status-dot--running"

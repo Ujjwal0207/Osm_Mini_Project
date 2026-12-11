@@ -306,6 +306,16 @@ a {
   border-color: var(--border-subtle);
 }
 
+.btn--danger {
+  background: var(--accent-danger);
+  border-color: var(--accent-danger);
+  color: #ffffff;
+}
+
+.btn--danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
 .btn--ghost {
   background: transparent;
   border-color: transparent;
@@ -818,12 +828,19 @@ a {
 
 .composer-form-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.5rem;
   align-items: end;
 }
 
-@media (max-width: 680px) {
+.composer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
   .composer-form-row {
     grid-template-columns: 1fr;
   }
@@ -858,6 +875,15 @@ a {
 
 .run-banner--error {
   border-color: var(--accent-danger);
+}
+
+.run-banner--stopping,
+.run-banner--stopped {
+  border-color: var(--accent-amber);
+}
+
+.osm-tiles-dark {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9);
 }
 
 .run-banner__top {

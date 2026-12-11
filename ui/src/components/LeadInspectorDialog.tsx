@@ -7,6 +7,7 @@ import {
   Mail,
   MapPin,
   Phone,
+  Star,
   X,
 } from "lucide-react";
 import type { Lead } from "../types/lead";
@@ -59,6 +60,12 @@ export function LeadInspectorDialog({
             <div style={{ minInlineSize: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap", marginBlockEnd: "0.3rem" }}>
                 <span className="tag tag--vermilion">Lead Dossier</span>
+                {lead.category && <span className="tag tag--teal">{lead.category}</span>}
+                {lead.source && (
+                  <span className="tag">
+                    {lead.source === "google_maps" ? "Google Maps" : lead.source === "hybrid" ? "Hybrid (Maps + OSM)" : "OpenStreetMap"}
+                  </span>
+                )}
                 {lead.query && <span className="tag">{lead.query}</span>}
               </div>
               <h1 id="inspector-title" style={{ wordBreak: "break-word" }}>
@@ -110,6 +117,33 @@ export function LeadInspectorDialog({
                 <div style={{ marginBlockStart: "0.25rem", fontSize: "0.9rem" }}>
                   {lead.address || <span style={{ color: "var(--ink-muted)" }}>Not present in OSM tags</span>}
                 </div>
+              </div>
+
+              <div className="spec-cell" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+                <div>
+                  <div className="spec-cell__label">Rating &amp; Reviews</div>
+                  <div className="mono" style={{ marginBlockStart: "0.25rem", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                    {lead.rating !== null ? (
+                      <>
+                        <Star size={14} aria-hidden="true" style={{ color: "#e59a1a", fill: "#e59a1a" }} />
+                        <strong>{lead.rating.toFixed(1)}</strong>
+                        {lead.review_count !== null && (
+                          <span style={{ color: "var(--ink-secondary)" }}>({lead.review_count} reviews)</span>
+                        )}
+                      </>
+                    ) : (
+                      <span style={{ color: "var(--ink-muted)" }}>Not rated</span>
+                    )}
+                  </div>
+                </div>
+                {lead.open_hours && (
+                  <div style={{ textAlign: "end", maxInlineSize: "55%" }}>
+                    <div className="spec-cell__label">Hours</div>
+                    <div style={{ marginBlockStart: "0.2rem", fontSize: "0.78rem", color: "var(--ink-secondary)" }}>
+                      {lead.open_hours}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="spec-cell" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>

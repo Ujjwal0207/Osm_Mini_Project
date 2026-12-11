@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Globe, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Globe, Mail, MapPin, Phone, Star } from "lucide-react";
 import type { Lead, TableDensity } from "../types/lead";
 import {
   formatCoordinates,
@@ -7,7 +7,7 @@ import {
   getLeadCompleteness,
 } from "../lib/leadUtils";
 
-type SortColumn = "name" | "address" | "email" | "completeness" | "created_at";
+type SortColumn = "name" | "address" | "email" | "rating" | "completeness" | "created_at";
 type SortDirection = "ascending" | "descending";
 
 interface LeadsTableProps {
@@ -40,7 +40,7 @@ export function LeadsTable({
         ? sortDir === "ascending"
           ? "descending"
           : "ascending"
-        : column === "created_at" || column === "completeness"
+        : column === "created_at" || column === "completeness" || column === "rating"
           ? "descending"
           : "ascending";
 
@@ -53,6 +53,11 @@ export function LeadsTable({
     const factor = sortDir === "ascending" ? 1 : -1;
     const copy = [...leads];
     copy.sort((a, b) => {
+      if (sortCol === "rating") {
+        const ra = a.rating ?? -1;
+        const rb = b.rating ?? -1;
+        return factor * (ra - rb);
+      }
       if (sortCol === "completeness") {
         return factor * (getLeadCompleteness(a).score - getLeadCompleteness(b).score);
       }
@@ -154,6 +159,20 @@ export function LeadsTable({
                   {renderSortIcon("email")}
                 </button>
               </th>
+              <th
+                scope="col"
+                aria-sort={sortCol === "rating" ? sortDir : undefined}
+              >
+                <button
+                  type="button"
+                  className="sort-btn"
+                  aria-description="Sortable"
+                  onClick={() => handleSort("rating", "Rating")}
+                >
+                  <span>Rating</span>
+                  {renderSortIcon("rating")}
+                </button>
+              </th>
               <th scope="col">Coordinates</th>
               <th
                 scope="col"
@@ -214,11 +233,23 @@ export function LeadsTable({
                       >
                         {lead.name}
                       </button>
-                      {lead.query && (
-                        <span className="tag" style={{ alignSelf: "flex-start" }}>
-                          {lead.query}
-                        </span>
-                      )}
+                      <div style={{ display: "flex", gap: "0.3rem", flexWrap: "wrap", alignItems: "center" }}>
+                        {lead.category && (
+                          <span className="tag tag--teal" style={{ fontSize: "0.68rem" }}>
+                            {lead.category}
+                          </span>
+                        )}
+                        {lead.source && (
+                          <span className="tag" style={{ fontSize: "0.68rem" }}>
+                            {lead.source === "google_maps" ? "GMap" : lead.source === "hybrid" ? "Hybrid" : "OSM"}
+                          </span>
+                        )}
+                        {lead.query && (
+                          <span className="tag" style={{ fontSize: "0.68rem" }}>
+                            {lead.query}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </th>
                   <td data-label="Address">
@@ -251,6 +282,19 @@ export function LeadsTable({
                         )}
                       </div>
                     </div>
+                  </td>
+                  <td data-label="Rating">
+                    {lead.rating !== null ? (
+                      <span className="mono" style={{ fontSize: "0.8rem", display: "inline-flex", alignItems: "center", gap: "0.25rem", fontWeight: 600 }}>
+                        <Star size={12} aria-hidden="true" style={{ color: "#e59a1a", fill: "#e59a1a" }} />
+                        <span>{lead.rating.toFixed(1)}</span>
+                        {lead.review_count !== null && (
+                          <span style={{ color: "var(--ink-muted)", fontWeight: 400 }}>({lead.review_count})</span>
+                        )}
+                      </span>
+                    ) : (
+                      <span style={{ color: "var(--ink-muted)" }}>—</span>
+                    )}
                   </td>
                   <td data-label="Coordinates">
                     {lead.lat !== null && lead.lon !== null ? (

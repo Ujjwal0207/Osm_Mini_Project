@@ -9,12 +9,14 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Square,
   Table2,
 } from "lucide-react";
 import type {
   AgentStats,
   ConnectionHealth,
   Lead,
+  ScrapeSource,
   WorkspaceSettings,
 } from "../types/lead";
 import { AMENITY_CHIPS, parseQueryIntent } from "../lib/overpassParser";
@@ -31,7 +33,8 @@ interface WorkbenchViewProps {
   resolvedTheme: "light" | "dark";
   initialQuery?: string;
   initialBatchFilter?: string;
-  onRunAgent: (query: string) => Promise<boolean>;
+  onRunAgent: (query: string, source?: ScrapeSource, limit?: number) => Promise<boolean>;
+  onStopAgent: () => Promise<void>;
   onRefresh: () => Promise<void>;
   onSelectLead: (lead: Lead) => void;
   selectedUuid: string | null;
@@ -51,6 +54,7 @@ export function WorkbenchView({
   initialQuery = "",
   initialBatchFilter = "all",
   onRunAgent,
+  onStopAgent,
   onRefresh,
   onSelectLead,
   selectedUuid,
@@ -60,6 +64,9 @@ export function WorkbenchView({
   const [queryInput, setQueryInput] = useState(
     initialQuery || stats?.last_query || settings.savedPresets[0] || "",
   );
+  const [sourceMode, setSourceMode] = useState<ScrapeSource>("hybrid");
+  const [maxLeads, setMaxLeads] = useState<number>(60);
+  const [stopping, setStopping] = useState(false);
   const [showQl, setShowQl] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -68,6 +75,7 @@ export function WorkbenchView({
   const [onlyEmail, setOnlyEmail] = useState(false);
   const [onlyPhone, setOnlyPhone] = useState(false);
   const [onlyWebsite, setOnlyWebsite] = useState(false);
+  const [onlyRated, setOnlyRated] = useState(false);
   const [onlyGeocoded, setOnlyGeocoded] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("split");
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
@@ -82,7 +90,8 @@ export function WorkbenchView({
     if (initialBatchFilter) setBatchFilter(initialBatchFilter);
   }, [initialBatchFilter]);
 
-  const isRunning = stats?.status === "running";
+  const isRunning = stats?.status === "running" || stats?.status === "stopping";
+  const isStopping = stats?.status === "stopping" || Boolean(stats?.stop_requested);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -126,25 +135,34 @@ export function WorkbenchView({
       if (onlyEmail && !lead.email.trim()) return false;
       if (onlyPhone && !lead.phone.trim()) return false;
       if (onlyWebsite && !lead.website.trim()) return false;
+      if (onlyRated && lead.rating === null) return false;
       if (onlyGeocoded && (lead.lat === null || lead.lon === null)) return false;
       if (!q) return true;
       return (
         lead.name.toLowerCase().includes(q) ||
         lead.address.toLowerCase().includes(q) ||
+        lead.category.toLowerCase().includes(q) ||
         lead.email.toLowerCase().includes(q) ||
         lead.phone.toLowerCase().includes(q) ||
         lead.query.toLowerCase().includes(q)
       );
     });
-  }, [leads, searchFilter, batchFilter, onlyEmail, onlyPhone, onlyWebsite, onlyGeocoded]);
+  }, [leads, searchFilter, batchFilter, onlyEmail, onlyPhone, onlyWebsite, onlyRated, onlyGeocoded]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = queryInput.trim();
-    if (!clean || submitting) return;
+    if (!clean || submitting || isRunning) return;
     setSubmitting(true);
-    await onRunAgent(clean);
+    await onRunAgent(clean, sourceMode, maxLeads);
     setSubmitting(false);
+  };
+
+  const handleStopClick = async () => {
+    if (stopping || !isRunning) return;
+    setStopping(true);
+    await onStopAgent();
+    setStopping(false);
   };
 
   const handleApplyAmenity = (keyword: string) => {
@@ -159,6 +177,7 @@ export function WorkbenchView({
     setOnlyEmail(false);
     setOnlyPhone(false);
     setOnlyWebsite(false);
+    setOnlyRated(false);
     setOnlyGeocoded(false);
   };
 
@@ -178,6 +197,7 @@ export function WorkbenchView({
     onlyEmail ||
     onlyPhone ||
     onlyWebsite ||
+    onlyRated ||
     onlyGeocoded;
 
   return (
@@ -300,24 +320,75 @@ export function WorkbenchView({
               <div className="field__error">Enter a search query such as &ldquo;cafe in berlin&rdquo;.</div>
             </div>
 
-            <button
-              type="submit"
-              className="btn btn--primary"
-              disabled={submitting || isRunning}
-            >
-              <Play size={15} aria-hidden="true" />
-              <span>{submitting ? "Starting..." : isRunning ? "Agent Busy" : "Run Agent"}</span>
-            </button>
+            <div className="composer-controls">
+              <label htmlFor="source-select" className="visually-hidden">
+                Discovery Source
+              </label>
+              <select
+                id="source-select"
+                className="select"
+                style={{ inlineSize: "auto", minBlockSize: "42px" }}
+                value={sourceMode}
+                onChange={(e) => setSourceMode(e.target.value as ScrapeSource)}
+                disabled={submitting || isRunning}
+                aria-label="Discovery source"
+              >
+                <option value="hybrid">Hybrid (Maps + OSM)</option>
+                <option value="gmaps">Google Maps</option>
+                <option value="osm">OpenStreetMap</option>
+              </select>
 
-            <button
-              type="button"
-              className="btn btn--secondary"
-              onClick={() => setQueryInput("")}
-              disabled={!queryInput}
-            >
-              <RotateCcw size={14} aria-hidden="true" />
-              <span>Clear</span>
-            </button>
+              <label htmlFor="limit-select" className="visually-hidden">
+                Max Leads
+              </label>
+              <select
+                id="limit-select"
+                className="select"
+                style={{ inlineSize: "auto", minBlockSize: "42px" }}
+                value={maxLeads}
+                onChange={(e) => setMaxLeads(Number(e.target.value))}
+                disabled={submitting || isRunning}
+                aria-label="Maximum leads per run"
+              >
+                <option value={20}>20 leads</option>
+                <option value={40}>40 leads</option>
+                <option value={60}>60 leads</option>
+                <option value={80}>80 leads</option>
+                <option value={120}>120 leads</option>
+              </select>
+
+              <button
+                type="submit"
+                className="btn btn--primary"
+                disabled={submitting || isRunning}
+              >
+                <Play size={15} aria-hidden="true" />
+                <span>{submitting ? "Starting..." : isRunning ? "Running..." : "Run Agent"}</span>
+              </button>
+
+              {isRunning && (
+                <button
+                  type="button"
+                  className="btn btn--danger"
+                  onClick={() => void handleStopClick()}
+                  disabled={stopping || isStopping}
+                  title="Stop generating new leads and finish sorting Google Sheets"
+                >
+                  <Square size={14} aria-hidden="true" />
+                  <span>{isStopping ? "Draining Sheets..." : "Stop Run"}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={() => setQueryInput("")}
+                disabled={!queryInput || isRunning}
+              >
+                <RotateCcw size={14} aria-hidden="true" />
+                <span>Clear</span>
+              </button>
+            </div>
           </div>
 
           <div className="composer-meta-row">
@@ -371,11 +442,15 @@ export function WorkbenchView({
                 className={`tag ${
                   stats.status === "running"
                     ? "tag--vermilion"
-                    : stats.status === "done"
-                      ? "tag--teal"
-                      : stats.status === "error"
-                        ? "tag--danger"
-                        : ""
+                    : stats.status === "stopping"
+                      ? "tag--amber"
+                      : stats.status === "done"
+                        ? "tag--teal"
+                        : stats.status === "stopped"
+                          ? "tag--amber"
+                          : stats.status === "error"
+                            ? "tag--danger"
+                            : ""
                 }`}
               >
                 Status: {stats.status}
@@ -396,12 +471,37 @@ export function WorkbenchView({
               <span>
                 Written: <strong>{stats.leads_written}</strong>
               </span>
+              {typeof stats.leads_updated === "number" && stats.leads_updated > 0 && (
+                <span>
+                  Enriched: <strong>{stats.leads_updated}</strong>
+                </span>
+              )}
+              {typeof stats.external_enriched === "number" && stats.external_enriched > 0 && (
+                <span>
+                  Web scraped: <strong>{stats.external_enriched}</strong>
+                </span>
+              )}
               <span>
                 Dupes skipped: <strong>{stats.skipped_duplicates}</strong>
               </span>
               <span>
                 Errors: <strong>{stats.errors}</strong>
               </span>
+              {stats.sheets_enabled && (
+                <span>
+                  Sheets:{" "}
+                  <strong>
+                    {stats.sheets_synced ?? 0} synced
+                    {typeof stats.sheets_queued === "number" && stats.sheets_queued > 0
+                      ? ` (${stats.sheets_queued} queued)`
+                      : stats.sheets_status === "sorting"
+                        ? " (sorting)"
+                        : stats.sheets_status === "done"
+                          ? " (sorted)"
+                          : ""}
+                  </strong>
+                </span>
+              )}
               {newLeadsDelta !== null && isRunning && (
                 <span style={{ color: "var(--accent-teal)" }}>
                   +{newLeadsDelta} new in DB
@@ -417,9 +517,13 @@ export function WorkbenchView({
               <div
                 className="progress-fill"
                 style={{
-                  inlineSize: stats.status === "done" ? "100%" : "0%",
+                  inlineSize: stats.status === "done" || stats.status === "stopped" ? "100%" : "0%",
                   background:
-                    stats.status === "error" ? "var(--accent-danger)" : "var(--accent-teal)",
+                    stats.status === "error"
+                      ? "var(--accent-danger)"
+                      : stats.status === "stopped"
+                        ? "var(--accent-amber)"
+                        : "var(--accent-teal)",
                 }}
               />
             )}
@@ -486,6 +590,14 @@ export function WorkbenchView({
             onClick={() => setOnlyPhone((v) => !v)}
           >
             Has Phone
+          </button>
+          <button
+            type="button"
+            className={`chip-btn ${onlyRated ? "chip-btn--active" : ""}`}
+            aria-pressed={onlyRated}
+            onClick={() => setOnlyRated((v) => !v)}
+          >
+            Has Rating
           </button>
           <button
             type="button"
