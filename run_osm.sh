@@ -16,12 +16,18 @@ if [ -d "venv" ]; then
     source venv/bin/activate
 fi
 
+# Build frontend assets if ui/dist does not exist yet
+if [ ! -d "ui/dist" ] && [ -f "ui/package.json" ] && command -v npm >/dev/null 2>&1; then
+    echo "Building frontend bundle..."
+    (cd ui && npm install --no-audit --no-fund && npm run build)
+fi
+
 echo "Starting FastAPI Backend..."
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 &
 BACKEND_PID=$!
 
-echo "Starting Streamlit UI..."
-streamlit run ui/app.py --server.port 8501 &
+echo "Starting Web Frontend UI..."
+python3 ui/server.py &
 FRONTEND_PID=$!
 
 echo "========================================="

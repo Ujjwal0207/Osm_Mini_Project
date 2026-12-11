@@ -4,6 +4,7 @@ __pycache__/
 *$py.class
 *.so
 .Python
+node_modules/
 env/
 venv/
 ENV/
@@ -13,8 +14,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -22,6 +23,7 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+*.tsbuildinfo
 
 # Environment variables
 .env.local

@@ -1,0 +1,61 @@
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Typography */
+  --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Cartographic Editorial Palette (light-dark pairs) */
+  --bg-canvas: light-dark(#f6f4ef, #101413);
+  --bg-surface: light-dark(#fffdf9, #171d1b);
+  --bg-subtle: light-dark(#edeae2, #1d2522);
+  --bg-muted: light-dark(#e4e0d6, #242e2a);
+  --bg-elevated: light-dark(#ffffff, #1e2623);
+
+  --ink-primary: light-dark(#141918, #efece6);
+  --ink-secondary: light-dark(#49524e, #a8b0ac);
+  --ink-muted: light-dark(#6b7570, #7d8782);
+  --ink-on-accent: #fffdf9;
+
+  --border-subtle: light-dark(#dcd7cb, #2a3430);
+  --border-strong: light-dark(#c3bcb0, #3a4742);
+
+  /* Signal Vermilion Primary + Topographic Pine Secondary */
+  --accent-primary: light-dark(#c94a29, #e46442);
+  --accent-primary-hover: light-dark(#ab3a1d, #f07b5d);
+  --accent-primary-soft: light-dark(rgba(201, 74, 41, 0.1), rgba(228, 100, 66, 0.16));
+
+  --accent-teal: light-dark(#1d6354, #3ba88f);
+  --accent-teal-soft: light-dark(rgba(29, 99, 84, 0.1), rgba(59, 168, 143, 0.16));
+
+  --accent-amber: light-dark(#a45f0f, #e29f42);
+  --accent-amber-soft: light-dark(rgba(164, 95, 15, 0.11), rgba(226, 159, 66, 0.16));
+
+  --accent-danger: light-dark(#b92b27, #ec635d);
+  --accent-danger-soft: light-dark(rgba(185, 43, 39, 0.1), rgba(236, 99, 93, 0.16));
+
+  /* Radii & Shadows */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-sm: light-dark(0 1px 2px rgba(20, 25, 24, 0.05), 0 1px 2px rgba(0, 0, 0, 0.3));
+  --shadow-md: light-dark(0 8px 24px rgba(20, 25, 24, 0.08), 0 10px 28px rgba(0, 0, 0, 0.45));
+
+  /* Spacing & Layout */
+  --max-width: 1400px;
+  --nav-height: 58px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+}

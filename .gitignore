@@ -13,8 +13,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -22,6 +22,9 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+
+# Frontend build caches
+*.tsbuildinfo
 
 # Environment variables
 .env
@@ -70,6 +73,10 @@ secrets/
 # Logs
 *.log
 logs/
+
+# Frontend dependencies
+node_modules/
+ui/dist/
 
 # Local SQLite database
 data/

@@ -1,26 +1,28 @@
-# Dockerfile for Streamlit UI Service
+# Multi-stage Dockerfile for OSM Agentic AI Frontend Service
+FROM node:22-alpine AS builder
+
+WORKDIR /build/ui
+COPY ui/package.json ui/package-lock.json* ./
+RUN npm install --no-audit --no-fund
+COPY ui/ ./
+RUN npm run build
+
 FROM python:3.10-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    UI_PORT=8501 \
+    UI_HOST=0.0.0.0
 
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy and install dependencies
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir httpx
 
-# Copy UI code
-COPY ui/ ./ui/
+COPY ui/server.py ./ui/server.py
+COPY --from=builder /build/ui/dist ./ui/dist
 
-# Expose Streamlit port
 EXPOSE 8501
 
-# Run Streamlit app
-CMD ["streamlit", "run", "ui/app.py", "--server.port=8501", "--server.address=0.0.0.0"]
-
+CMD ["python", "ui/server.py"]
